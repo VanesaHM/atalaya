@@ -13,4 +13,5 @@ typedef struct {
 /* Si falla, devuelve -1 y describe el problema en error. */
 int config_load(const char *path, Thresholds *out,
                 char *error, size_t error_size);
+
 #endif

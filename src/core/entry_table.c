@@ -2,6 +2,8 @@
 
 #include <stdlib.h>
 
+#include "grow.h"
+
 #define INITIAL_CAPACITY 16
 
 Entry *entry_table_find(EntryTable *table, const ProcessInfo *process)
@@ -28,15 +30,13 @@ static Entry *find_stale(EntryTable *table, time_t now, time_t stale_after)
 
 static Entry *append(EntryTable *table)
 {
-    if (table->count == table->capacity) {
-        size_t capacity = table->capacity ? table->capacity * 2 : INITIAL_CAPACITY;
-        Entry *entries = realloc(table->entries, capacity * sizeof *entries);
-        if (entries == NULL) {
-            return NULL;
-        }
-        table->entries = entries;
-        table->capacity = capacity;
+    Entry *entries = grow_if_full(table->entries, table->count,
+                                  &table->capacity, sizeof *entries,
+                                  INITIAL_CAPACITY);
+    if (entries == NULL) {
+        return NULL;
     }
+    table->entries = entries;
     return &table->entries[table->count++];
 }
 

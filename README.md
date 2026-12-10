@@ -39,6 +39,9 @@ El signo `!` marca los procesos que superan un umbral.
 | `tracker.c` | Racha y cooldown de alertas (tipo opaco) |
 | `entry_table.c` | Estado por proceso `(pid, start_time)` |
 | `config.c` / `text.c` | Configuración dirigida por tabla y parseo numérico |
+| `sampler.c` | Dos muestras + %CPU, con fuente inyectable |
+| `grow.c` | Crecimiento común de arreglos dinámicos |
+| `client/view_table.c` | Vista de tabla (Strategy `View`; ncurses será otra) |
 
 Regla del proyecto: ningún archivo supera 100 líneas.
 

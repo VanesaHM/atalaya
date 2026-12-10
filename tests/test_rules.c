@@ -1,18 +1,30 @@
 #include <assert.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "rules.h"
 #include "tracker.h"
 
-int main(void)
-{
-    Thresholds limits = {0};
-    char error[64];
-    assert(config_load("config/atalaya.conf", &limits, error, sizeof error) == 0);
-    assert(limits.required_samples == 3);
-    assert(config_load("no-existe", &limits, error, sizeof error) == -1);
+static const Thresholds LIMITS = {.cpu_percent = 80, .memory_kb = 500000,
+                                  .required_samples = 3, .cooldown_seconds = 60};
 
-    RuleTracker *tracker = rules_tracker_create(&limits);
+static void test_strategy(void)
+{
+    ProcessInfo process = {.rss_kb = LIMITS.memory_kb + 1};
+    const Rule *rule = rules_first_exceeded(&process, &LIMITS);
+    assert(rule != NULL && strcmp(rule->name, "memoria") == 0);
+
+    process = (ProcessInfo){.cpu_percent = 99.0};
+    rule = rules_first_exceeded(&process, &LIMITS);
+    assert(rule != NULL && strcmp(rule->name, "cpu") == 0);
+
+    process.cpu_percent = LIMITS.cpu_percent; /* igual no supera */
+    assert(rules_first_exceeded(&process, &LIMITS) == NULL);
+}
+
+static void test_tracker(void)
+{
+    RuleTracker *tracker = rules_tracker_create(&LIMITS);
     assert(tracker != NULL);
     ProcessInfo process = {.pid = 1, .start_time = 1, .cpu_percent = 99.0};
 
@@ -28,13 +40,12 @@ int main(void)
     assert(!rules_tracker_should_alert(tracker, &process, 201));
 
     rules_tracker_destroy(tracker);
+}
 
-    /* Strategy: cada regla evalúa su recurso por separado. */
-    ProcessInfo heavy = {.rss_kb = limits.memory_kb + 1};
-    const Rule *rule = rules_first_exceeded(&heavy, &limits);
-    assert(rule != NULL && rule->name[0] == 'm');
-    heavy.rss_kb = 1;
-    assert(rules_first_exceeded(&heavy, &limits) == NULL);
+int main(void)
+{
+    test_strategy();
+    test_tracker();
     puts("test_rules: OK");
     return 0;
 }

@@ -3,25 +3,13 @@
 #include <unistd.h>
 
 #include "config.h"
-#include "metrics.h"
 #include "procfs.h"
-#include "rules.h"
-#include "snapshot.h"
+#include "sampler.h"
+#include "view_table.h"
 
 #define DEFAULT_CONFIG "/etc/atalaya.conf"
 
-static void print_snapshot(const Snapshot *snapshot, const Thresholds *limits)
-{
-    printf("  %7s %6s %2s %6s %10s %s\n",
-           "PID", "UID", "S", "CPU%", "RSS(kB)", "NOMBRE");
-    for (size_t i = 0; i < snapshot->count; i++) {
-        const ProcessInfo *p = &snapshot->items[i];
-        printf("%c %7ld %6u %2c %6.1f %10lu %s\n",
-               rules_exceeds(p, limits) ? '!' : ' ', (long)p->pid,
-               (unsigned)p->uid, p->state, p->cpu_percent, p->rss_kb, p->name);
-    }
-}
-
+/* main solo arma las piezas: configuración, fuente, muestreo y vista. */
 int main(int argc, char *argv[])
 {
     const char *path = argc > 1 ? argv[1] : DEFAULT_CONFIG;
@@ -32,18 +20,19 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
+    Sampler sampler = {.read = procfs_read_snapshot,
+                       .interval_seconds = 1,
+                       .ticks_per_second = sysconf(_SC_CLK_TCK)};
+    View view = view_table_create(stdout);
     Snapshot previous = {0};
     Snapshot current = {0};
-    int status = EXIT_FAILURE;
+    int status = EXIT_SUCCESS;
 
-    /* El %CPU necesita dos muestras separadas en el tiempo. */
-    if (procfs_read_snapshot(&previous) == 0 && sleep(1) == 0 &&
-        procfs_read_snapshot(&current) == 0) {
-        metrics_compute_cpu(&previous, &current, sysconf(_SC_CLK_TCK));
-        print_snapshot(&current, &limits);
-        status = EXIT_SUCCESS;
+    if (sampler_take(&sampler, &previous, &current) == 0) {
+        view.render(&view, &current, &limits);
     } else {
         perror("atalaya");
+        status = EXIT_FAILURE;
     }
     snapshot_free(&previous);
     snapshot_free(&current);

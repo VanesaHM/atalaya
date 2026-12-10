@@ -2,19 +2,30 @@
 #define ATALAYA_RULES_H
 
 #include <stdbool.h>
-#include <time.h>
+#include <stddef.h>
 
 #include "config.h"
 #include "process.h"
 
-typedef struct RuleTracker RuleTracker;
+/*
+ * Patrón Strategy: cada regla sabe evaluar un recurso. Para vigilar un
+ * recurso nuevo se agrega una regla a la tabla de rules.c sin tocar a
+ * quienes las usan (principio abierto/cerrado).
+ */
+typedef bool (*RuleCheck)(const ProcessInfo *process, const Thresholds *limits);
+
+typedef struct {
+    const char *name;
+    RuleCheck exceeds;
+} Rule;
+
+/* Devuelve la tabla de reglas y su tamaño en count. */
+const Rule *rules_all(size_t *count);
+
+/* Devuelve la primera regla que el proceso supera, o NULL. */
+const Rule *rules_first_exceeded(const ProcessInfo *process,
+                                 const Thresholds *limits);
 
 bool rules_exceeds(const ProcessInfo *process, const Thresholds *limits);
-
-/* Devuelve NULL si no hay memoria. now: segundos de CLOCK_MONOTONIC. */
-RuleTracker *rules_tracker_create(const Thresholds *limits);
-bool rules_tracker_should_alert(RuleTracker *tracker,
-                                const ProcessInfo *process, time_t now);
-void rules_tracker_destroy(RuleTracker *tracker);
 
 #endif

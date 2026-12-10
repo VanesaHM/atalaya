@@ -27,6 +27,21 @@ El signo `!` marca los procesos que superan un umbral.
 | `required_samples` | Muestras seguidas antes de alertar |
 | `cooldown_seconds` | Espera antes de repetir una alerta |
 
+## Arquitectura
+
+| Módulo | Responsabilidad |
+| --- | --- |
+| `procfs.c` | Lee `/proc` (E/S) |
+| `procfs_parse.c` | Interpreta `stat` y `status` (funciones puras) |
+| `snapshot.c` | Arreglo dinámico de procesos |
+| `metrics.c` | Calcula el %CPU entre dos muestras |
+| `rules.c` | Reglas de umbral (patrón Strategy) |
+| `tracker.c` | Racha y cooldown de alertas (tipo opaco) |
+| `entry_table.c` | Estado por proceso `(pid, start_time)` |
+| `config.c` / `text.c` | Configuración dirigida por tabla y parseo numérico |
+
+Regla del proyecto: ningún archivo supera 100 líneas.
+
 ## Estado
 
 Listo: lectura de `/proc`, cálculo de CPU, configuración y reglas.

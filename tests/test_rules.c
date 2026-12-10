@@ -2,6 +2,7 @@
 #include <stdio.h>
 
 #include "rules.h"
+#include "tracker.h"
 
 int main(void)
 {
@@ -27,6 +28,13 @@ int main(void)
     assert(!rules_tracker_should_alert(tracker, &process, 201));
 
     rules_tracker_destroy(tracker);
+
+    /* Strategy: cada regla evalúa su recurso por separado. */
+    ProcessInfo heavy = {.rss_kb = limits.memory_kb + 1};
+    const Rule *rule = rules_first_exceeded(&heavy, &limits);
+    assert(rule != NULL && rule->name[0] == 'm');
+    heavy.rss_kb = 1;
+    assert(rules_first_exceeded(&heavy, &limits) == NULL);
     puts("test_rules: OK");
     return 0;
 }

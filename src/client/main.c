@@ -6,6 +6,7 @@
 #include "metrics.h"
 #include "procfs.h"
 #include "rules.h"
+#include "snapshot.h"
 
 #define DEFAULT_CONFIG "/etc/atalaya.conf"
 

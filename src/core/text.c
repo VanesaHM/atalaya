@@ -15,3 +15,13 @@ int text_parse_positive(const char *text, unsigned long max, unsigned long *out)
     *out = value;
     return 0;
 }
+
+void text_sanitize(char *text)
+{
+    for (; *text != '\0'; text++) {
+        unsigned char c = (unsigned char)*text;
+        if (c < 0x20 || c == 0x7f) {
+            *text = '?';
+        }
+    }
+}

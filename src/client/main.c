@@ -2,39 +2,36 @@
 #include <stdlib.h>
 #include <unistd.h>
 
-#include "config.h"
+#include "client.h"
 #include "procfs.h"
-#include "sampler.h"
-#include "view_table.h"
 
-#define DEFAULT_CONFIG "/etc/atalaya.conf"
+/* Tabla de órdenes (patrón Command), indexada por el modo elegido. */
+static const ClientCommand COMMANDS[MODE_COUNT] = {
+    [MODE_UI] = mode_ui,
+    [MODE_ONCE] = mode_once,
+    [MODE_BATCH] = mode_batch,
+    [MODE_ALERT] = mode_alert,
+};
 
-/* main solo arma las piezas: configuración, fuente, muestreo y vista. */
+/* main solo arma el contexto y delega en el modo elegido. */
 int main(int argc, char *argv[])
 {
-    const char *path = argc > 1 ? argv[1] : DEFAULT_CONFIG;
-    Thresholds limits = {0};
-    char error[128];
-    if (config_load(path, &limits, error, sizeof error) != 0) {
-        fprintf(stderr, "atalaya: %s: %s\n", path, error);
+    ClientOptions options;
+    if (client_options_parse(argc, argv, &options) != 0) {
         return EXIT_FAILURE;
     }
 
-    Sampler sampler = {.read = procfs_read_snapshot,
-                       .interval_seconds = 1,
-                       .ticks_per_second = sysconf(_SC_CLK_TCK)};
-    View view = view_table_create(stdout);
-    Snapshot previous = {0};
-    Snapshot current = {0};
-    int status = EXIT_SUCCESS;
-
-    if (sampler_take(&sampler, &previous, &current) == 0) {
-        view.render(&view, &current, &limits);
-    } else {
-        perror("atalaya");
-        status = EXIT_FAILURE;
+    ClientContext context = {
+        .sampler = {.read = procfs_read_snapshot,
+                    .interval_ms = options.interval_ms,
+                    .ticks_per_second = sysconf(_SC_CLK_TCK)},
+        .socket_path = options.socket_path,
+        .alert_pid = options.alert_pid,
+    };
+    char error[128];
+    if (config_load(options.config_path, &context.limits, error, sizeof error) != 0) {
+        fprintf(stderr, "atalaya: %s: %s\n", options.config_path, error);
+        return EXIT_FAILURE;
     }
-    snapshot_free(&previous);
-    snapshot_free(&current);
-    return status;
+    return COMMANDS[options.mode](&context);
 }

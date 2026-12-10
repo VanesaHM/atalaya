@@ -3,7 +3,8 @@
 
 #include <stdint.h>
 
-#define ALERT_SOCKET_PATH "/run/atalaya/atalaya.sock"
+#define ALERT_RUNTIME_DIR "/run/atalaya"
+#define ALERT_SOCKET_PATH ALERT_RUNTIME_DIR "/atalaya.sock"
 #define ALERT_PROTOCOL_VERSION 1
 
 /* El cliente solo identifica el proceso; el demonio vuelve a medirlo. */

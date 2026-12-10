@@ -1,0 +1,14 @@
+[Unit]
+Description=Atalaya: demonio de alertas de procesos
+After=network.target
+
+[Service]
+Type=simple
+# Arranca como root solo para crear /run/atalaya y abrir el registro;
+# luego atalayad cambia al usuario sin privilegios "atalaya".
+ExecStart=/usr/local/bin/atalayad
+Restart=on-failure
+KillSignal=SIGTERM
+
+[Install]
+WantedBy=multi-user.target

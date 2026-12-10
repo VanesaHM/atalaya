@@ -1,0 +1,17 @@
+# ncurses guarda su estado interno hasta que el proceso termina y no
+# ofrece una función pública para liberarlo; Valgrind lo ve como
+# "possibly lost". Solo se suprimen bloques reservados dentro de ncurses.
+{
+   ncurses_internal_state
+   Memcheck:Leak
+   match-leak-kinds: possible,definite
+   ...
+   obj:*/libncurses*.so*
+}
+{
+   tinfo_internal_state
+   Memcheck:Leak
+   match-leak-kinds: possible,definite
+   ...
+   obj:*/libtinfo*.so*
+}

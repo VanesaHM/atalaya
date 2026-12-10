@@ -34,6 +34,13 @@ int main(void)
     assert(current.items[0].cpu_percent > 49.9 &&
            current.items[0].cpu_percent < 50.1);
 
+    /* Refresco continuo: la muestra actual pasa a ser la anterior. */
+    assert(sampler_refresh(&sampler, &previous, &current) == 0);
+    assert(calls == 3);
+    assert(previous.items[0].cpu_ticks == 150);
+    assert(current.items[0].cpu_ticks == 200);
+    assert(current.items[0].cpu_percent > 49.9);
+
     sampler.read = failing_source;
     assert(sampler_take(&sampler, &previous, &current) == -1);
 

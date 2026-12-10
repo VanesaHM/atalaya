@@ -1,22 +1,67 @@
 # Atalaya
 
-Monitor de procesos para Linux con alertas al administrador.
+Monitor de procesos para Linux (como `top`) que permite notificar al
+administrador cuando un proceso supera los umbrales de CPU o memoria.
 
 ## Requisitos
+
+Linux (Ubuntu nativo, en WSL2 o en máquina virtual):
 
 ```bash
 sudo apt install -y build-essential libncurses-dev valgrind clang-format stress-ng
 ```
 
-## Uso
+## Compilar y probar
 
 ```bash
-make
-./build/atalaya config/atalaya.conf
-make test
+make            # build/atalaya (cliente) y build/atalayad (demonio)
+make test       # pruebas unitarias
+make memcheck   # pruebas y cliente bajo Valgrind
 ```
 
-El signo `!` marca los procesos que superan un umbral.
+## Instalar
+
+```bash
+sudo scripts/install.sh
+```
+
+Instala los binarios en `/usr/local/bin`, los umbrales en `/etc/atalaya.conf`,
+crea el usuario sin privilegios `atalaya` y activa el servicio `atalayad`
+(o indica cómo arrancarlo si no hay systemd).
+
+## Usar
+
+```bash
+atalaya                      # interfaz interactiva
+atalaya -i 0.5               # refresco cada 0,5 s
+atalaya -1                   # una tabla y termina
+atalaya -b                   # una línea por cada exceso sostenido
+atalaya -a PID               # notifica un proceso al demonio
+```
+
+Teclas de la interfaz: flechas o `j`/`k` para mover, `c` ordena por CPU,
+`m` por memoria, `a` o Enter notifica el proceso seleccionado, `q` sale.
+Los procesos que superan un umbral se marcan con `!` en rojo. Si el
+demonio está apagado, la interfaz lo informa y sigue funcionando.
+
+## Demostración
+
+```bash
+scripts/demo.sh
+```
+
+Genera carga con `stress-ng`, notifica el proceso, muestra que la segunda
+notificación queda limitada y enseña la alerta en `/var/log/atalaya.log`
+y en syslog (`journalctl -t atalayad`).
+
+## Experimentos
+
+```bash
+scripts/experiments.sh 5     # 5 repeticiones; CSV en results/
+```
+
+Mide exactitud (contra `top` y `ps`), costo del monitor, demora de
+detección e intervalos de 0,5, 1 y 2 s, con promedio y desviación.
 
 ## Configuración
 
@@ -24,28 +69,28 @@ El signo `!` marca los procesos que superan un umbral.
 | --- | --- |
 | `cpu_percent` | Porcentaje de CPU (100 = un núcleo) |
 | `memory_kb` | Memoria residente en kB |
-| `required_samples` | Muestras seguidas antes de alertar |
+| `required_samples` | Muestras seguidas antes de alertar (modo `-b`) |
 | `cooldown_seconds` | Espera antes de repetir una alerta |
 
 ## Arquitectura
 
-| Módulo | Responsabilidad |
+| Capa | Módulos |
 | --- | --- |
-| `procfs.c` | Lee `/proc` (E/S) |
-| `procfs_parse.c` | Interpreta `stat` y `status` (funciones puras) |
-| `snapshot.c` | Arreglo dinámico de procesos |
-| `metrics.c` | Calcula el %CPU entre dos muestras |
-| `rules.c` | Reglas de umbral (patrón Strategy) |
-| `tracker.c` | Racha y cooldown de alertas (tipo opaco) |
-| `entry_table.c` | Estado por proceso `(pid, start_time)` |
-| `config.c` / `text.c` | Configuración dirigida por tabla y parseo numérico |
-| `sampler.c` | Dos muestras + %CPU, con fuente inyectable |
-| `grow.c` | Crecimiento común de arreglos dinámicos |
-| `client/view_table.c` | Vista de tabla (Strategy `View`; ncurses será otra) |
+| Núcleo (`src/core`) | `procfs`, `procfs_parse`, `snapshot`, `metrics`, `sampler`, `sort`, `rules`, `tracker`, `config`, `remeasure`, `alert_protocol` |
+| Cliente (`src/client`) | modos `ui`, `once`, `batch`, `alert`; vistas `curses` y `table`; `alert_client` |
+| Demonio (`src/daemon`) | `server` (socket Unix), `alert_handler`, `rate_limit`, `privileges`, destinos de registro |
 
-Regla del proyecto: ningún archivo supera 100 líneas.
+Patrones: **Strategy** (reglas, orden, vistas), **Command** (modos del
+cliente y teclas), **Observer** (destinos de alertas: syslog y archivo).
+Las dependencias externas (`/proc`, reloj) se inyectan para poder probar
+la lógica sin el sistema. Ningún archivo supera 100 líneas.
 
-## Estado
+El demonio no confía en el cliente: recibe solo PID y `start_time`,
+obtiene el UID con `SO_PEERCRED`, vuelve a medir el proceso y limita las
+alertas por usuario y proceso.
 
-Listo: lectura de `/proc`, cálculo de CPU, configuración y reglas.
-Pendiente: interfaz ncurses, demonio de alertas y experimentos.
+## Limitaciones
+
+Los procesos muy cortos pueden escapar entre dos muestras; no se mide la
+memoria total del sistema (`MemAvailable`). En WSL solo se ven los
+procesos de la distribución.

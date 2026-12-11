@@ -56,12 +56,20 @@ y en syslog (`journalctl -t atalayad`).
 
 ## Experimentos
 
+Para ejecutar todos los experimentos de Atalaya, incluyendo la evaluación de exactitud, costo del monitor, tiempo de detección y comparación con top y htop, ejecutar desde la raíz del proyecto:
+
 ```bash
-scripts/experiments.sh 5     # 5 repeticiones; CSV en results/
+bash scripts/experiments.sh 3 && bash scripts/cost_baseline.sh 3    
 ```
 
-Mide exactitud (contra `top` y `ps`), costo del monitor, demora de
-detección e intervalos de 0,5, 1 y 2 s, con promedio y desviación.
+El número 3 indica la cantidad de repeticiones de cada experimento y puede modificarse según la cantidad de mediciones deseadas.
+
+Los resultados se almacenan automáticamente en la carpeta results/:
+
+- exactitud.csv: comparación de mediciones de CPU y memoria con top y ps.
+- costo.csv: consumo de CPU y memoria de Atalaya según el intervalo de monitoreo.
+- deteccion.csv: tiempo de detección de alertas según el intervalo de muestreo.
+- costo_base.csv: comparación del consumo de recursos de Atalaya, top y htop.
 
 ## Configuración
 
